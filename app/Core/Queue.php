@@ -18,11 +18,16 @@ class Queue
         // Ensure payload is valid JSON
         $payload = json_encode($data);
 
+        // NOTE: the jobs table has no created_at column — see the plugin's
+        // includes/class-jobs-db.php::create_table(). Passing one made every
+        // dispatch() fail with "Unknown column 'created_at'". available_at is
+        // the column that records when a job became runnable, and it is what
+        // the WordPress side sets when it enqueues directly.
         return JobModel::create([
-            'job_class' => $jobClass,
-            'payload'   => $payload ?: '{}',
-            'status'    => 'pending',
-            'created_at'=> Carbon::now(),
+            'job_class'    => $jobClass,
+            'payload'      => $payload ?: '{}',
+            'status'       => 'pending',
+            'available_at' => Carbon::now(),
         ]);
     }
 
