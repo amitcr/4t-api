@@ -121,8 +121,8 @@
                                                 <p style="font-family: Helvetica, sans-serif; font-size: 16px; font-weight: normal; margin: 0; margin-bottom: 16px;">Congratulations! You’ve completed your assessment and your personal report is now available. You are on your way to a better you. Review your report to learn more about your natural strengths and how you can be the most effective, both personally and professionally.<br/></p>
                                                 <p style="font-family: Helvetica, sans-serif; font-size: 16px; font-weight: normal; margin: 0; margin-bottom: 16px;">A download link is provided below for easy access.<br/><br/></p>
                                                 <p>
-                                                    <?php if(file_exists($personalFilePath)){ ?>
-                                                        <a href="<?=get_settings_option('home').'/assessments/pdf/'.$personalReportName?>" download="download" target="_blank" style="font-size: 18px; font-family:'Open Sans', sans-serif !important;padding: 10px 20px;line-height: normal;border-radius: 1px!important;color: #fff;background-color: #007bff;border-color: #007bff;text-decoration:none;text-transform: uppercase;">Download</a>
+                                                    <?php if(!empty($personalLink)){ ?>
+                                                        <a href="<?=htmlspecialchars((string) $personalLink, ENT_QUOTES, 'UTF-8')?>" target="_blank" style="font-size: 18px; font-family:'Open Sans', sans-serif !important;padding: 10px 20px;line-height: normal;border-radius: 1px!important;color: #fff;background-color: #007bff;border-color: #007bff;text-decoration:none;text-transform: uppercase;">Download</a>
                                                     <?php } ?>
                                                 </p>
                                             </td>

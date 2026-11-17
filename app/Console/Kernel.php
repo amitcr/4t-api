@@ -20,6 +20,8 @@ use App\Console\Commands\PurgeOrphanReferrals;
 use App\Console\Commands\SyncPayPalPayouts;
 use App\Console\Commands\ReleaseCommissions;
 use App\Console\Commands\BackfillRefunds;
+use App\Console\Commands\PruneReportLinks;
+use App\Console\Commands\BackfillReportFilenames;
 use App\Console\QueueWorkerCommand;
 
 class Kernel extends CronKernel
@@ -48,6 +50,7 @@ class Kernel extends CronKernel
         $schedule->command('emails:mini-usage-reminder')->dailyAt('16:05')->timezone('UTC');
         $schedule->command('payouts:sync-paypal')->cron('*/15 * * * *');
         $schedule->command('commissions:release')->cron('*/15 * * * *');
+        $schedule->command('reports:prune-links')->dailyAt('06:25')->timezone('UTC');
 
     }
 
@@ -70,10 +73,12 @@ class Kernel extends CronKernel
         $this->register(MiniUsageReminder::class);
         $this->register(SyncPayPalPayouts::class);
         $this->register(ReleaseCommissions::class);
+        $this->register(PruneReportLinks::class);
 
         // One-time backfill (manual run only — intentionally not scheduled).
         $this->register(PurgeOrphanReferrals::class);
         $this->register(BackfillRefunds::class);
+        $this->register(BackfillReportFilenames::class);
 
         // QueueWorker can be registered here
         $this->register(QueueWorkerCommand::class);

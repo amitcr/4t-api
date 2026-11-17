@@ -21,6 +21,8 @@ Every `artisan` command, from `app/Console/Kernel.php` (`commands()` registers t
 | `commissions:release` | `ReleaseCommissions` | every 15 min | Add held commissions to earnings when their hold ends |
 | `commissions:backfill-refunds` | `BackfillRefunds` | manual, one-time | Record past refunds from a CSV of charge IDs; dry run unless `apply=1` |
 | `emails:mini-usage-reminder` | `MiniUsageReminder` | daily 16:05 | Mini-report usage running low |
+| `reports:prune-links` | `PruneReportLinks` | daily 06:25 | Delete emailed report links that expired over 12 months ago |
+| `reports:backfill-filenames` | `BackfillReportFilenames` | manual, one-time | Rename existing report PDFs to `{id}-{Pattern}-{Name}-{date}.pdf` and store the names; dry run unless `apply=1` (`limit=`, `id=`), CSV log in `logs/` |
 
 Details: [../features/scheduled-commands.md](../features/scheduled-commands.md), [../features/coupons-and-credits.md](../features/coupons-and-credits.md), [../features/emails.md](../features/emails.md).
 

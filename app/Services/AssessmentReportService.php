@@ -13,6 +13,8 @@ use App\Core\Logger;
 use App\Core\Config;
 use Carbon\Carbon;
 use App\Models\CouponManagerModel;
+use App\Services\ReportFileService;
+use App\Services\ReportLinkService;
 
 use Spipu\Html2Pdf\Html2Pdf;
 
@@ -65,23 +67,34 @@ class AssessmentReportService
                 $reviewVersion     = ($reviewRow && !empty($reviewRow->version)) ? (int) $reviewRow->version : null;
             }
 
-            $versionSuffix = ($override && !empty($reviewVersion)) ? '-v'.$reviewVersion : '';
-            $personalReportName = $assessment->assessment_id."-".trim(str_replace(" ", "-", $participantName)).'-'. date("m-d-Y", strtotime($assessment->created_at)).$versionSuffix.".pdf";
+            // The file name carries the pattern title, which is only known once the snapshot is
+            // fetched, so first look for a report that already exists (stored name, then the old
+            // name format) - see ReportFileService.
+            if ($override) {
+                $existingFile = !empty($reviewRow)
+                    ? ReportFileService::findVersion($assessment, $reviewRow, ReportFileService::TYPE_PERSONAL)
+                    : (is_file(ReportFileService::pdfDir(true) . ReportFileService::legacyName($assessment)) ? ReportFileService::legacyName($assessment) : '');
+            } else {
+                $existingFile = ReportFileService::findOriginal($assessment, ReportFileService::TYPE_PERSONAL);
+            }
+            $existingPath = ($existingFile !== '') ? ReportFileService::pdfDir($override) . $existingFile : '';
 
-            $personalFilePath = ($override == true) ? PROJECT_ROOT.'/assessments/override/pdf/'.$personalReportName : PROJECT_ROOT.'/assessments/pdf/'.$personalReportName;
-
-            if( !$regenerate && ($override == false) && ($assessment->pdf_status == 1 && file_exists($personalFilePath)) )
-                continue;
-
-            if( !$regenerate && ($override == true) && (file_exists($personalFilePath)) )
-                continue;
-
-
-            // Validate if PDF file already created or not
-            if(!$regenerate && file_exists($personalFilePath)){
-                Logger::info('Assessment Report already exists for '.$assessment->assessment_id);
-                $assessment->pdf_status = 1;   
-                $assessment->save();
+            if (!$regenerate && $existingPath !== '') {
+                if (!$override) {
+                    $changed = false;
+                    if ($assessment->pdf_status != 1) {
+                        Logger::info('Assessment Report already exists for '.$assessment->assessment_id);
+                        $assessment->pdf_status = 1;
+                        $changed = true;
+                    }
+                    if (empty($assessment->pdf_filename)) {
+                        $assessment->pdf_filename = $existingFile;
+                        $changed = true;
+                    }
+                    if ($changed) {
+                        $assessment->save();
+                    }
+                }
                 continue;
             }
 
@@ -97,6 +110,14 @@ class AssessmentReportService
 
                 // Logger::info("snapshot selfAssessmentResults ", (array) $snapshot);
                 $assessmentResults = $snapshot->selfAssessmentResults->data[0] ?? null;
+
+                // File name: {id}-{Pattern-Title}-{First-Last}-{date}[-v{n}].pdf
+                $patternTitle = ReportFileService::patternTitle($assessmentResults, $override, $coach_override_id);
+                if ($patternTitle === '') {
+                    Logger::info('No pattern title for assessment '.$assessment->assessment_id.'; the report name will not include it.');
+                }
+                $personalReportName = ReportFileService::buildName($assessment, $patternTitle, ($override && !empty($reviewVersion)) ? $reviewVersion : null, false);
+                $personalFilePath   = ReportFileService::pdfDir($override) . $personalReportName;
 
                 // --- Page 28: Self Assessment Choices ---
                 $dMostChoices  = $iMostChoices  = $sMostChoices  = $cMostChoices  = [];
@@ -152,14 +173,24 @@ class AssessmentReportService
                 include PROJECT_ROOT . "/api/resources/views/template-report.php";
                 $personalReportHtml = ob_get_clean();
 
-                if ($regenerate && file_exists($personalFilePath)) {
-                    $backupPath = $personalFilePath . '.bak-' . date('YmdHis');
-                    if (!@rename($personalFilePath, $backupPath)) {
-                        Logger::info('Regenerate: failed to back up existing report ' . $personalFilePath);
+                // Regenerate: keep the existing file (old or new name) as a .bak copy.
+                if ($regenerate) {
+                    foreach (array_unique(array_filter([$existingPath, $personalFilePath])) as $oldPath) {
+                        if (is_file($oldPath)) {
+                            $backupPath = $oldPath . '.bak-' . date('YmdHis');
+                            if (!@rename($oldPath, $backupPath)) {
+                                Logger::info('Regenerate: failed to back up existing report ' . $oldPath);
+                            }
+                        }
                     }
                 }
 
                 $this->createPDFReportFile($personalFilePath, $personalReportHtml, ['layout' => array(215,307), 'spacing' => array(0,0,0,0)]);
+
+                // The original report's name is stored on the assessment (saved with pdf_status below).
+                if (!$override) {
+                    $assessment->pdf_filename = $personalReportName;
+                }
 
                 // Mark this validation's report as generated on the review row.
                 if ($override && !empty($reviewId)) {
@@ -196,12 +227,20 @@ class AssessmentReportService
                                 $managerFilePath   = $managerResult['path'];
 
                                 // Manager email only on the original run, and only when just generated.
+                                // One email per manager, each with their own report links.
                                 if (!$override && !$suppressEmails && !empty($managerResult['generated'])) {
-                                    $managerEmails = CouponManagerModel::with('user')->where('coupon_id', $coupon->coupon_id)->get()->pluck('user.user_email')->toArray();
-                                    if(!empty($managerEmails)){
-                                        $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : implode(",",$managerEmails);
+                                    $managers = CouponManagerModel::with('user')->where('coupon_id', $coupon->coupon_id)->get();
+                                    foreach ($managers as $manager) {
+                                        $managerEmail = $manager->user->user_email ?? '';
+                                        if (empty($managerEmail)) {
+                                            continue;
+                                        }
+                                        $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $managerEmail;
                                         if(!empty($sendTo)){
-                                            Mail::send($sendTo, 'New Assessment Profile', 'manager-assessment-notification', ['assessment' => $assessment, 'coupon' => $coupon, 'personalFilePath' => $personalFilePath, 'personalReportName' => $personalReportName , 'managerFilePath' => $managerFilePath, 'managerReportName' => $managerReportName, "participantName" => $participantName]);
+                                            Mail::send($sendTo, 'New Assessment Profile', 'manager-assessment-notification', ['assessment' => $assessment, 'coupon' => $coupon, 'personalFilePath' => $personalFilePath, 'managerFilePath' => $managerFilePath, "participantName" => $participantName,
+                                                'personalLink' => ReportLinkService::create((int) $assessment->assessment_id, 'personal', $managerEmail, 'manager', (int) $manager->user_id),
+                                                'managerLink'  => ReportLinkService::create((int) $assessment->assessment_id, 'manager', $managerEmail, 'manager', (int) $manager->user_id),
+                                            ]);
                                         }
                                     }
                                 }
@@ -209,35 +248,51 @@ class AssessmentReportService
                         }
 
                         if(!$override && !$suppressEmails){
-                            $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $coupon->user->user_email;
-                            if(!empty($sendTo)){
-                                Mail::send($sendTo, 'New Assessment Profile', 'affiliate-company-assessment-notification', ['assessment' => $assessment, 'coupon' => $coupon, 'personalFilePath' => $personalFilePath, 'personalReportName' => $personalReportName , 'managerFilePath' => $managerFilePath, 'managerReportName' => $managerReportName, "participantName" => $participantName]);
+                            $ownerEmail = $coupon->user->user_email ?? '';
+                            $ownerRole  = !empty($coupon->company_id) ? 'company' : 'affiliate';
+                            $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $ownerEmail;
+                            if(!empty($sendTo) && !empty($ownerEmail)){
+                                Mail::send($sendTo, 'New Assessment Profile', 'affiliate-company-assessment-notification', ['assessment' => $assessment, 'coupon' => $coupon, 'personalFilePath' => $personalFilePath, 'managerFilePath' => $managerFilePath, "participantName" => $participantName,
+                                    'personalLink' => ReportLinkService::create((int) $assessment->assessment_id, 'personal', $ownerEmail, $ownerRole, (int) $coupon->user_id),
+                                    'managerLink'  => !empty($managerFilePath) ? ReportLinkService::create((int) $assessment->assessment_id, 'manager', $ownerEmail, $ownerRole, (int) $coupon->user_id) : '',
+                                ]);
                             }
 
+                            // Other recipients: one email each, with their own link.
                             if(!empty($coupon->other_recipients)){
-                                $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $coupon->other_recipients;
-                                if(!empty($sendTo)){
-                                    Mail::send($sendTo, 'New Assessment Profile', 'assessment-notification-recipients', ['assessment' => $assessment, 'personalFilePath' => $personalFilePath, 'personalReportName' => $personalReportName, "participantName" => $participantName]);
-                                }   
+                                foreach (array_filter(array_map('trim', explode(',', (string) $coupon->other_recipients))) as $recipientEmail) {
+                                    $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $recipientEmail;
+                                    if(!empty($sendTo)){
+                                        Mail::send($sendTo, 'New Assessment Profile', 'assessment-notification-recipients', ['assessment' => $assessment, 'personalFilePath' => $personalFilePath, "participantName" => $participantName,
+                                            'personalLink' => ReportLinkService::create((int) $assessment->assessment_id, 'personal', $recipientEmail, 'recipient'),
+                                        ]);
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
                 if(!$override && !$suppressEmails){
+                    $participantEmail = $assessment->user->user_email ?? '';
+                    // One link for the participant, used by both emails below (none while the report is held).
+                    $participantLink = ($holdReport == false && !empty($participantEmail))
+                        ? ReportLinkService::create((int) $assessment->assessment_id, 'personal', $participantEmail, 'participant', (int) $assessment->user_id)
+                        : '';
+
                     if($holdReport == false){
-                        $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $assessment->user->user_email;
+                        $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $participantEmail;
                         if(!empty($sendTo)){
-                            Mail::send($sendTo, 'Your MyTemperament Assessment Profile', 'participant-assessment-notification', ['assessment' => $assessment, 'personalFilePath' => $personalFilePath, 'personalReportName' => $personalReportName, "participantName" => $participantName]);
+                            Mail::send($sendTo, 'Your MyTemperament Assessment Profile', 'participant-assessment-notification', ['assessment' => $assessment, 'personalFilePath' => $personalFilePath, 'personalLink' => $participantLink, "participantName" => $participantName]);
                         }
                     }
 
                     // Payment thank-you is never re-sent on a regenerate run.
                     if(!$regenerate && $assessment->payment->end_price > 0){
-                        $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $assessment->user->user_email;
+                        $sendTo = Config::get('app.env') == "local" ? Config::get('app.email') : $participantEmail;
                         if(!empty($sendTo)){
                             $assessmentCoupons = CouponTrackingModel::where(['assessment_id' => $assessment->assessment_id, 'usage_status' => 'completed'])->orderBy('id', 'ASC')->get();
-                            Mail::send($sendTo, 'Thank you for your payment', 'assessment-payment-notification', ['assessment' => $assessment, 'personalFilePath' => $personalFilePath, 'personalReportName' => $personalReportName, 'assessmentCoupons' => $assessmentCoupons, 'promotionalCoupon' => $promotionalCoupon, "participantName" => $participantName, "holdReport" => $holdReport]);
+                            Mail::send($sendTo, 'Thank you for your payment', 'assessment-payment-notification', ['assessment' => $assessment, 'personalFilePath' => $personalFilePath, 'personalLink' => $participantLink, 'assessmentCoupons' => $assessmentCoupons, 'promotionalCoupon' => $promotionalCoupon, "participantName" => $participantName, "holdReport" => $holdReport]);
                         }
                     }
                 }
@@ -253,10 +308,9 @@ class AssessmentReportService
                 if ($upgrade && $holdReport == false) {
                     $sendTo = $assessment->user->user_email ?? '';
                     if (!empty($sendTo)) {
-                        $folder = $override ? '/assessments/override/pdf/' : '/assessments/pdf/';
                         Mail::send($sendTo, 'Report Upgrade - Your MyTemperament Report has been updated!', 'participant-report-upgrade-notification', [
                             'participantName' => $participantFirstName,
-                            'downloadUrl'     => rtrim((string) get_settings_option('home'), '/') . $folder . $personalReportName,
+                            'downloadUrl'     => ReportLinkService::create((int) $assessment->assessment_id, 'personal', $sendTo, 'participant', (int) $assessment->user_id),
                         ]);
                     }
                 }
@@ -316,13 +370,20 @@ class AssessmentReportService
         $reviewVersion     = ($override && $review && !empty($review->version)) ? (int) $review->version : null;
         $coach_override_id = ($override && $review && !empty($review->coach_override_id)) ? $review->coach_override_id : '';
 
-        $managerVersionSuffix = ($override && !empty($reviewVersion)) ? '-v'.$reviewVersion : '';
-        $managerReportName    = $assessment->assessment_id."-".trim(str_replace(" ", "-", $participantName)).'-'. date("m-d-Y", strtotime($assessment->created_at))."-Manager-Report".$managerVersionSuffix.".pdf";
-        $managerFilePath      = ($override == true) ? PROJECT_ROOT.'/assessments/override/pdf/'.$managerReportName : PROJECT_ROOT.'/assessments/pdf/'.$managerReportName;
-
-        // Idempotent — skip if this version's manager report already exists.
-        if (file_exists($managerFilePath)) {
-            return ['name' => $managerReportName, 'path' => $managerFilePath, 'generated' => false];
+        // Idempotent - skip if this version's manager report already exists (stored name or old name format).
+        if ($override) {
+            $existingFile = !empty($review)
+                ? ReportFileService::findVersion($assessment, $review, ReportFileService::TYPE_MANAGER)
+                : (is_file(ReportFileService::pdfDir(true) . ReportFileService::legacyName($assessment, null, true)) ? ReportFileService::legacyName($assessment, null, true) : '');
+        } else {
+            $existingFile = ReportFileService::findOriginal($assessment, ReportFileService::TYPE_MANAGER);
+        }
+        if ($existingFile !== '') {
+            if (!$override && empty($assessment->manager_pdf_filename)) {
+                \App\Models\AssessmentModel::where('assessment_id', $assessment->assessment_id)->update(['manager_pdf_filename' => $existingFile]);
+                $assessment->manager_pdf_filename = $existingFile;
+            }
+            return ['name' => $existingFile, 'path' => ReportFileService::pdfDir($override) . $existingFile, 'generated' => false];
         }
 
         // Fetch the snapshot if the caller didn't pass one (e.g. the on-demand job).
@@ -335,6 +396,11 @@ class AssessmentReportService
         }
 
         $assessmentResults = $snapshot->selfAssessmentResults->data[0] ?? null;
+
+        // File name: {id}-{Pattern-Title}-{First-Last}-{date}-Manager-Report[-v{n}].pdf
+        $patternTitle      = ReportFileService::patternTitle($assessmentResults, $override, $coach_override_id);
+        $managerReportName = ReportFileService::buildName($assessment, $patternTitle, ($override && !empty($reviewVersion)) ? $reviewVersion : null, true);
+        $managerFilePath   = ReportFileService::pdfDir($override) . $managerReportName;
 
         // Needs Assessment Choices (sorted by priority ascending) — consumed by the template.
         $needsResponses = $snapshot->needsAssessmentResponses->data ?? [];
@@ -354,7 +420,11 @@ class AssessmentReportService
 
         $this->createPDFReportFile($managerFilePath, $managerReportHtml, ['layout' => 'A4', 'spacing' => array(10, 5, 10, 5)]);
 
-        // Stamp the review row for validated (override) manager reports.
+        // Store the name: on the assessment for the original, on the review row for a validated version.
+        if (!$override) {
+            \App\Models\AssessmentModel::where('assessment_id', $assessment->assessment_id)->update(['manager_pdf_filename' => $managerReportName]);
+            $assessment->manager_pdf_filename = $managerReportName;
+        }
         if ($override && !empty($reviewId)) {
             \App\Models\AssessmentReviewModel::where('id', $reviewId)->update([
                 'manager_pdf_generated' => 1,

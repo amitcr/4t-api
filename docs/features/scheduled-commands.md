@@ -41,6 +41,7 @@ From `Kernel::schedule()` (all times UTC):
 | `credits:reconcile` | daily 06:15 | `ReconcileCredits` |
 | `commissions:release` | every 15 min | `ReleaseCommissions` |
 | `emails:mini-usage-reminder` | daily 16:05 | `MiniUsageReminder` |
+| `reports:prune-links` | daily 06:25 | `PruneReportLinks` |
 
 `queue:work` (`QueueWorkerCommand`) is registered too but is **not scheduled** — it runs as a separate persistent process ([background-jobs-and-queue.md](background-jobs-and-queue.md)).
 
@@ -59,6 +60,7 @@ From `Kernel::schedule()` (all times UTC):
 - **`emails:coupon-expire-reminder`** — 3-day coupon-expiry reminder.
 - **`emails:auto-recharge-reminder`** — the 70% upcoming auto-recharge reminder.
 - **`emails:mini-usage-reminder`** — mini-report "running low" email.
+- **`reports:prune-links`** — deletes `mytemp_report_links` rows that expired more than 12 months ago (until then an old email can still ask for a new link).
 
 Full signatures: [reference/commands.md](../reference/commands.md).
 

@@ -25,3 +25,5 @@ coverage/
 public/.htaccess
 resources/images/
 credentials.json
+# Report rename logs (participant names): reports:backfill-filenames
+logs/*.csv

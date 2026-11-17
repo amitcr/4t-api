@@ -119,8 +119,8 @@
                                                 <h3 style="margin-bottom: 16px;font-family: Helvetica, sans-serif;  font-weight: bold;font-size: 20px;text-align:left;margin: 0;padding-bottom: 15px; color: #001c40;">A New Report Is Available</h3>
                                                 <p style="font-family: Helvetica, sans-serif; font-size: 16px; font-weight: normal; margin: 0; margin-bottom: 16px;">A new report is available for <strong><?=ucfirst($assessment->first_name)?></strong>. A download link is provided below for easy access.<br/><br/></p>                                                
                                                 <p>
-                                                    <?php if(file_exists($personalFilePath)){ ?>
-                                                        <a href="<?=get_settings_option('home').'/assessments/pdf/'.$personalReportName?>" download="download" target="_blank" style="font-size: 18px; font-family:'Open Sans', sans-serif !important;padding: 10px 20px;line-height: normal;border-radius: 1px!important;color: #fff;background-color: #007bff;border-color: #007bff;text-decoration:none;text-transform: uppercase;">Download</a>
+                                                    <?php if(!empty($personalLink)){ ?>
+                                                        <a href="<?=htmlspecialchars((string) $personalLink, ENT_QUOTES, 'UTF-8')?>" target="_blank" style="font-size: 18px; font-family:'Open Sans', sans-serif !important;padding: 10px 20px;line-height: normal;border-radius: 1px!important;color: #fff;background-color: #007bff;border-color: #007bff;text-decoration:none;text-transform: uppercase;">Download</a>
                                                     <?php } ?>
                                                 </p>
                                             </td>
