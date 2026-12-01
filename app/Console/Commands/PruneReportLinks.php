@@ -3,24 +3,30 @@ namespace App\Console\Commands;
 
 use App\Core\CommandInterface;
 use App\Core\Logger;
+use App\Models\AssessmentModel;
 use App\Models\ReportLinkModel;
-use App\Services\ReportLinkService;
 
 /**
- * Delete emailed report links that expired more than ReportLinkService::KEEP_MONTHS months ago.
- * Until then, an old email can still ask for a new link.
+ * Report links never expire. Delete only the links whose assessment no longer exists
+ * (duplicates removed by assessments:delete-duplicates, deleted accounts): they can never work again.
  */
 class PruneReportLinks implements CommandInterface
 {
     public $signature = 'reports:prune-links';
-    public $description = 'Delete report download links that expired more than 12 months ago.';
+    public $description = 'Delete report links whose assessment no longer exists.';
 
     public function handle($arguments)
     {
-        $cutoff  = gmdate('Y-m-d H:i:s', strtotime('-' . ReportLinkService::KEEP_MONTHS . ' months'));
-        $deleted = ReportLinkModel::where('expires_at', '<', $cutoff)->delete();
+        $linkTable       = (new ReportLinkModel())->getTable();
+        $assessmentTable = (new AssessmentModel())->getTable();
 
-        Logger::info('Cron reports:prune-links deleted ' . (int) $deleted . ' link(s) that expired before ' . $cutoff);
+        $deleted = ReportLinkModel::whereNotExists(function ($q) use ($linkTable, $assessmentTable) {
+            $q->selectRaw('1')
+                ->from($assessmentTable)
+                ->whereColumn($assessmentTable . '.assessment_id', $linkTable . '.assessment_id');
+        })->delete();
+
+        Logger::info('Cron reports:prune-links deleted ' . (int) $deleted . ' link(s) of assessments that no longer exist');
 
         return true;
     }

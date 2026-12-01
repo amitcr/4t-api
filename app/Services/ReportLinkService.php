@@ -1,30 +1,23 @@
 <?php
 namespace App\Services;
 
-use App\Models\AssessmentModel;
 use App\Models\CouponModel;
 use App\Models\CouponTrackingModel;
 use App\Models\ReportLinkModel;
-use App\Core\Mail\Mail;
 use App\Core\Logger;
 
 /**
- * Emailed report download links ("magic links").
+ * Report links ("magic links") for emails and dashboards.
  *
- * Each link is a random 32-byte token; only its SHA-256 hash is stored in mytemp_report_links.
- * A link works for LINK_DAYS days, any number of times. After that the download page offers
- * "Email me a new link", which sends a fresh link to the SAME recipient the expired link was sent to.
+ * Each link is a random 32-byte token; only its SHA-256 hash is stored in mytemp_assessment_links.
+ * A link never expires and works any number of times; it shows the report released at click time
+ * and stops working only when the assessment or its report is gone.
  *
  * WordPress creates links the same way (mytemp_create_report_link() in Plugin 1): keep the token
  * format, hashing, URL and column values identical in both places.
  */
 class ReportLinkService
 {
-    public const LINK_DAYS          = 7;
-    public const RENEW_COOLDOWN_MIN = 15;  // minimum minutes between two renewals of one link
-    public const RENEW_DAILY_MAX    = 5;   // renewals per recipient + report per 24 hours
-    public const KEEP_MONTHS        = 12;  // expired rows kept this long (so old emails can still renew)
-
     public const ROLES = ['participant', 'affiliate', 'company', 'manager', 'recipient', 'admin'];
 
     /**
@@ -60,7 +53,6 @@ class ReportLinkService
                 'recipient_user_id' => $userId ?: null,
                 'recipient_role'    => $role,
                 'source'            => $source,
-                'expires_at'        => gmdate('Y-m-d H:i:s', strtotime('+' . self::LINK_DAYS . ' days')),
                 'use_count'         => 0,
                 'created_at'        => $now,
             ]);
@@ -104,11 +96,6 @@ class ReportLinkService
         return ReportLinkModel::where('token_hash', hash('sha256', $token))->first();
     }
 
-    public static function isExpired(ReportLinkModel $link): bool
-    {
-        return strtotime((string) $link->expires_at . ' UTC') < time();
-    }
-
     public static function markUsed(ReportLinkModel $link): void
     {
         ReportLinkModel::where('link_id', $link->link_id)->update([
@@ -134,69 +121,5 @@ class ReportLinkService
         }
         $details = $assessment->details;
         return empty($details) || !isset($details->hold_released);
-    }
-
-    /**
-     * Send a new link for an expired one, to the recipient the expired link was sent to.
-     *
-     * @return array{status:string,email:string} status: sent | recent | limit | failed
-     */
-    public static function renew(ReportLinkModel $link): array
-    {
-        $email = (string) $link->recipient_email;
-
-        // A new link was sent for this one moments ago: don't send another.
-        if (!empty($link->renewed_at) && strtotime((string) $link->renewed_at . ' UTC') > time() - self::RENEW_COOLDOWN_MIN * 60) {
-            return ['status' => 'recent', 'email' => $email];
-        }
-
-        $renewedToday = ReportLinkModel::where('assessment_id', $link->assessment_id)
-            ->where('report_type', $link->report_type)
-            ->where('recipient_email', $email)
-            ->where('source', 'renew')
-            ->where('created_at', '>', gmdate('Y-m-d H:i:s', time() - 86400))
-            ->count();
-        if ($renewedToday >= self::RENEW_DAILY_MAX) {
-            return ['status' => 'limit', 'email' => $email];
-        }
-
-        $assessment = AssessmentModel::find($link->assessment_id);
-        if (empty($assessment)) {
-            return ['status' => 'failed', 'email' => $email];
-        }
-
-        $newLink = self::createLink((int) $link->assessment_id, (string) $link->report_type, $email, (string) $link->recipient_role, $link->recipient_user_id ? (int) $link->recipient_user_id : null, 'renew');
-        if (empty($newLink)) {
-            return ['status' => 'failed', 'email' => $email];
-        }
-        $url = $newLink['url'];
-
-        ReportLinkModel::where('link_id', $link->link_id)->update([
-            'replaced_by' => $newLink['link_id'],
-            'renewed_at'  => gmdate('Y-m-d H:i:s'),
-        ]);
-
-        $sent = Mail::send($email, 'Your new MyTemperament report link', 'report-link-renewed', [
-            'participantName' => ucfirst((string) get_assessment_participant_name($assessment)),
-            'reportLabel'     => ($link->report_type === ReportFileService::TYPE_MANAGER) ? 'Manager Report' : 'Personal Report',
-            'downloadUrl'     => $url,
-            'linkDays'        => self::LINK_DAYS,
-        ]);
-
-        Logger::info('Report link renewed for assessment ' . $link->assessment_id . ' (' . $link->report_type . ', link ' . $link->link_id . ')');
-
-        return ['status' => $sent ? 'sent' : 'failed', 'email' => $email];
-    }
-
-    /**
-     * a***@example.com
-     */
-    public static function maskEmail(string $email): string
-    {
-        $parts = explode('@', $email, 2);
-        if (count($parts) !== 2 || $parts[0] === '') {
-            return '';
-        }
-        return mb_substr($parts[0], 0, 1) . str_repeat('*', max(3, mb_strlen($parts[0]) - 1)) . '@' . $parts[1];
     }
 }

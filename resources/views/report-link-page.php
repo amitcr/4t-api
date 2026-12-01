@@ -1,9 +1,9 @@
 <?php
 /**
- * Page shown by ReportDownloadController when a report link can't serve the PDF
- * (expired, not valid, held, not ready) and after "Email me a new link".
+ * Page shown by ReportDownloadController when a report link can't show the PDF
+ * (not valid, held, not ready).
  *
- * In scope: $title, $message, $actions, $loginUrl, $renewUrl, $logo, $siteName.
+ * In scope: $title, $message, $actions, $loginUrl, $logo, $siteName.
  */
 $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
 ?><!doctype html>
@@ -11,7 +11,7 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex, nofollow">
+    <meta name="robots" content="noindex, nofollow, noarchive">
     <title><?= $e($title) ?> | <?= $e($siteName) ?></title>
     <style>
         :root { --bg:#f4f5f7; --card:#fff; --text:#001c40; --muted:#5b6575; --primary:#007bff; --primary-dark:#0062cc; --border:#e3e6ea; }
@@ -27,7 +27,6 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
         .btn-primary { background:var(--primary); color:#fff; }
         .btn-primary:hover { background:var(--primary-dark); border-color:var(--primary-dark); }
         .btn-link { background:transparent; color:var(--primary); }
-        form { margin:0; }
     </style>
 </head>
 <body>
@@ -37,15 +36,6 @@ $e = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); 
             <h1><?= $e($title) ?></h1>
             <p><?= $e($message) ?></p>
             <div class="actions">
-                <?php if (!empty($actions['renew'])) { ?>
-                    <form method="post" action="<?= $e($renewUrl) ?>">
-                        <input type="hidden" name="t" value="<?= $e($actions['renew']) ?>">
-                        <button type="submit" class="btn btn-primary">Email me a new link</button>
-                    </form>
-                <?php } ?>
-                <?php if (!empty($actions['download'])) { ?>
-                    <a class="btn btn-primary" href="<?= $e($actions['download']) ?>">Download report</a>
-                <?php } ?>
                 <?php if (!empty($actions['login'])) { ?>
                     <a class="btn btn-link" href="<?= $e($loginUrl) ?>">Log in</a>
                 <?php } ?>

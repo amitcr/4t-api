@@ -60,7 +60,7 @@ From `Kernel::schedule()` (all times UTC):
 - **`emails:coupon-expire-reminder`** — 3-day coupon-expiry reminder.
 - **`emails:auto-recharge-reminder`** — the 70% upcoming auto-recharge reminder.
 - **`emails:mini-usage-reminder`** — mini-report "running low" email.
-- **`reports:prune-links`** — deletes `mytemp_report_links` rows that expired more than 12 months ago (until then an old email can still ask for a new link).
+- **`reports:prune-links`** — deletes `mytemp_assessment_links` rows whose assessment no longer exists. Report links never expire, so nothing else is removed.
 
 Full signatures: [reference/commands.md](../reference/commands.md).
 
