@@ -63,11 +63,27 @@ class BaseGraphQLService
     {
         $this->lastError = null;
 
+        $headers = $this->headers;
+        $timeout = 30;
+        $log     = [
+            'source'          => GraphQLFailureLog::source(),
+            'caller'          => GraphQLFailureLog::callerFromTrace(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 5)),
+            'method'          => 'POST',
+            'url'             => $this->url,
+            'timeout_s'       => $timeout,
+            'request_headers' => $headers,
+            'query'           => $query,
+            'variables'       => $variables,
+            'body'            => '',
+            'context'         => GraphQLFailureLog::context(),
+        ];
+
         if (empty($this->url)) {
             $envKey = (bool) get_settings_option('mytemp_settings.staging_mode')
                 ? 'graphql_endpoint_staging'
                 : 'graphql_endpoint_production';
             Logger::error("BaseGraphQLService: GraphQL endpoint URL is not configured in WP settings (mytemp_settings.{$envKey}).");
+            GraphQLFailureLog::record($log + ['not_configured' => true]);
             $this->lastError = 'The scoring service is not configured. Please contact support.';
             return null;
         }
@@ -83,27 +99,53 @@ class BaseGraphQLService
             return null;
         }
 
+        $log['body'] = $payload;
+
         $headerLines = array_map(
             fn(string $k, string $v): string => "{$k}: {$v}",
-            array_keys($this->headers),
-            array_values($this->headers)
+            array_keys($headers),
+            array_values($headers)
         );
 
         try {
             $ch = curl_init($this->url);
+
+            $responseHeaders = [];
 
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST           => true,
                 CURLOPT_POSTFIELDS     => $payload,
                 CURLOPT_HTTPHEADER     => $headerLines,
-                CURLOPT_TIMEOUT        => 30,
+                CURLOPT_TIMEOUT        => $timeout,
+                // Response headers are kept for the failure log (cf-ray, request IDs).
+                CURLOPT_HEADERFUNCTION => function ($handle, string $line) use (&$responseHeaders): int {
+                    $parts = explode(':', $line, 2);
+                    if (count($parts) === 2) {
+                        $responseHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+                    }
+                    return strlen($line);
+                },
             ]);
 
-            $body  = curl_exec($ch);
-            $errno = curl_errno($ch);
-            $error = curl_error($ch);
+            $started   = microtime(true);
+            $body      = curl_exec($ch);
+            $elapsedMs = (microtime(true) - $started) * 1000;
+            $errno     = curl_errno($ch);
+            $error     = curl_error($ch);
+            $info      = curl_getinfo($ch);
             curl_close($ch);
+
+            // Logs only requests that failed, timed out, came back empty or were slow.
+            GraphQLFailureLog::record($log + [
+                'elapsed_ms'       => $elapsedMs,
+                'curl_info'        => is_array($info) ? $info : null,
+                'transport_errno'  => $errno,
+                'transport_error'  => $errno !== 0 ? $error : '',
+                'http_code'        => is_array($info) ? (int) ($info['http_code'] ?? 0) : 0,
+                'response_headers' => $responseHeaders,
+                'response_body'    => $errno !== 0 ? null : (string) $body,
+            ]);
 
             if ($errno !== 0) {
                 Logger::error('BaseGraphQLService: cURL transport error', [
@@ -138,6 +180,10 @@ class BaseGraphQLService
 
         } catch (\Exception $e) {
             Logger::error('BaseGraphQLService: exception', ['message' => $e->getMessage()]);
+            GraphQLFailureLog::record($log + [
+                'transport_errno' => -1,
+                'transport_error' => 'Exception: ' . $e->getMessage(),
+            ]);
             $this->lastError = 'An unexpected error occurred. Please try again.';
             return null;
         }

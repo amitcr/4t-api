@@ -4,6 +4,7 @@ namespace App\Console;
 use App\Core\CommandInterface;
 use App\Core\Queue;
 use App\Core\ChartImagesMissingException;
+use App\Services\Http\GraphQLFailureLog;
 
 class QueueWorkerCommand implements CommandInterface
 {
@@ -23,6 +24,13 @@ class QueueWorkerCommand implements CommandInterface
                 $payload = json_decode($job->payload, true);
                 $jobClass = $job->job_class;
 
+                // Shown as "Context" if a Scoring Engine request fails during this job.
+                GraphQLFailureLog::setContext([
+                    'Queue job'  => '#' . $job->id . ' ' . $jobClass,
+                    'Assessment' => is_array($payload) ? ($payload['assessment_id'] ?? '') : '',
+                    'Run by'     => 'queue:work',
+                ]);
+
                 try {
                     // Execute the job
                     (new $jobClass())->handle($payload);
@@ -39,6 +47,8 @@ class QueueWorkerCommand implements CommandInterface
                     // Mark job as failed
                     $queue->markFailed($job);
                     echo "Job {$job->id} failed: {$e->getMessage()}\n";
+                } finally {
+                    GraphQLFailureLog::setContext([]);
                 }
             } else {
                 // No job found, wait 0.5 second before polling again
