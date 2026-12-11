@@ -14,7 +14,7 @@ use App\Services\Mailjet\ContactsService;
 use App\Services\Mailjet\ContactDataService;
 use App\Services\Mailjet\ContactListService;
 use App\Services\Mailjet\ManageContactListService;
-use App\Services\Api\SelfAssessmentResultsService;
+use App\Services\Api\ParticipantSessionsService;
 use App\Core\Logger;
 use App\Core\Config;
 use Carbon\Carbon;
@@ -27,7 +27,7 @@ class AbandonedAssessmentFollowUp implements CommandInterface
 
     protected $contactService;
     protected $manageContactListService;
-    protected $selfAssessmentResultsService;
+    protected $participantSessionsService;
     protected $secondaryListId;
     protected $contactDataService;
 
@@ -35,7 +35,7 @@ class AbandonedAssessmentFollowUp implements CommandInterface
         $this->contactService = new ContactsService();
         $this->contactDataService = new ContactDataService();
         $this->manageContactListService = new ManageContactListService();
-        $this->selfAssessmentResultsService = new SelfAssessmentResultsService();
+        $this->participantSessionsService = new ParticipantSessionsService();
 
         $this->secondaryListId = get_settings_option('mytemp_settings.assessment_abandoned_secondary_list_id');
     }
@@ -143,11 +143,28 @@ class AbandonedAssessmentFollowUp implements CommandInterface
                     "ContactID"    =>  $contactId
                 ];
 
-                $assessmentResults = $this->selfAssessmentResultsService->getById($assessment->assessment_result_id);
-                if(!empty($assessmentResults) && isset($assessmentResults->id)){
-                    $contactData["Data"][] = ["Name"  =>  "pattern", "Value"  => strtoupper($assessmentResults->details->preferencePatternTitle)];
-                    $contactData["Data"][] = ["Name"  =>  "primary", "Value"  => ucwords(strtolower($assessmentResults->details->preferenceRankedTemperaments[0]))];
-                    $contactData["Data"][] = ["Name"  =>  "secondary", "Value"  => ucwords(strtolower($assessmentResults->details->preferenceRankedTemperaments[1]))];
+                // Pattern + top two temperaments from the session snapshot (same source as the PDF report).
+                // assessment_result_id is not stored by the GraphQL flow, so it cannot be used here.
+                $assessmentResults = null;
+                if(!empty($assessment->session_id)){
+                    $snapshot = $this->participantSessionsService->getPDFReportSnapshot($assessment->session_id);
+                    $assessmentResults = $snapshot->selfAssessmentResults->data[0] ?? null;
+                }
+                if(!empty($assessmentResults)){
+                    if(!empty($assessmentResults->preferencePatternTitle)){
+                        $contactData["Data"][] = ["Name"  =>  "pattern", "Value"  => strtoupper($assessmentResults->preferencePatternTitle)];
+                    }
+
+                    // The engine ranks temperaments as D/I/S/C; Mailjet gets the names (Choleric, Sanguine, ...).
+                    $rankedTemperaments = (array) ($assessmentResults->preferenceRankedTemperaments ?? []);
+                    $primary   = mytemp_temperament_parts($rankedTemperaments[0] ?? '')['name'];
+                    $secondary = mytemp_temperament_parts($rankedTemperaments[1] ?? '')['name'];
+                    if($primary !== ''){
+                        $contactData["Data"][] = ["Name"  =>  "primary", "Value"  => $primary];
+                    }
+                    if($secondary !== ''){
+                        $contactData["Data"][] = ["Name"  =>  "secondary", "Value"  => $secondary];
+                    }
                 }
 
                 $post = PostModel::find(get_settings_option('mytemp_settings.mytemp_mini_report'));
