@@ -60,6 +60,7 @@ Common failure modes and where to look. The service is mostly invisible until so
 |---|---|
 | GraphQL returns null | `BaseGraphQLService::getLastError()` has the message; check endpoint (`mytemp_settings`) + keys (`.env`). |
 | Endpoint unreachable | `staging_mode` pointing at the wrong endpoint, or the engine is down. |
+| Need proof of engine failures | Read `{WP root}/logs/graphql/graphql-failures-YYYY-MM-DD.log`: one block per failed, empty or slow request (funnel and API), with the reason first, plus the exact UTC time, server IP and `cf-ray` the GraphQL team can match in their logs. |
 | Auth rejected | `x-app-id`/`x-api-key` wrong for the environment. |
 
 ---

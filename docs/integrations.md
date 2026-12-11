@@ -20,6 +20,7 @@ The external Scoring Engine holds all answers and computes DISC results. This se
 - **Server-side → engine:** report generation fetches the result snapshot from the engine.
 
 - **Active client:** `Services/Http/BaseGraphQLService.php` — single connection manager, 30s cURL timeout. **Endpoint** URL comes from the WP `mytemp_settings` option (`graphql_endpoint_production` / `_staging`, selected by `staging_mode`); **credentials** (`x-app-id`, `x-api-key`) come from `.env` via `config/graphql.php`. Returns the decoded `data` object or `null` (`getLastError()` for the message).
+- **Failure log:** `Services/Http/GraphQLFailureLog.php`, called from `BaseGraphQLService::graphql()`, writes every request that fails, times out, comes back empty, returns GraphQL errors or a null result, or takes over 10 s to `{WP root}/logs/graphql/graphql-failures-YYYY-MM-DD.log` (same folder and format as Plugin 1's `MyTemperament_GraphQL_Failure_Log`; `GRAPHQL_FAILURE_LOG_DIR` in `.env` overrides the folder; kept 30 days). The logger only observes: it sends no extra headers to the engine. `queue:work` adds the job and assessment as context. Secrets are masked. Keep the two copies in step.
 - **Legacy:** the REST `BaseHttpService.php` — comments state all methods now use GraphQL. Use GraphQL for new work.
 - **Resources:** `Services/Api/*Service.php` — one per engine resource (surveys, sections, questions, choices, responses, results, overrides, ratings, graders, patterns, participants, sessions, editions, validation).
 
