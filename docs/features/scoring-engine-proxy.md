@@ -52,6 +52,7 @@ The plugin's PHP GraphQL client handles the session/participant lifecycle direct
 ## Self-assessment responses (idempotent upsert)
 
 `POST /api/v1/scoring-engine/self-assessment-responses` → `SelfAssessmentResponseController::store()`:
+- **Validates first:** `participantSessionId`, `mostChoiceId` and `leastChoiceId` must be UUIDs, the two choices must differ, and `questionPath` (or `questionId`) must be filled in. Otherwise it returns 422 without calling the engine, so nothing is written to the GraphQL failure log. `PUT /{id}` checks the two choices the same way.
 - Runs the engine's **idempotent** `saveSelfAssessmentResponse(input: SaveSelfAssessmentResponseInput!)` mutation (create-or-update keyed by `participantSessionId + questionPath`), returning `outcome` + `response { id, questionPath, mostChoiceId, leastChoiceId }`.
 - **Normalizes** the HTTP response to `{ "responseId": "<id>" }` — the browser never sees the raw GraphQL shape. `null` → 422 with `getLastError()`.
 - The legacy `create`/`updateById` mutations are retained for back-compat but the funnel uses the single upsert.

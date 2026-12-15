@@ -14,6 +14,40 @@ class SelfAssessmentResponseController
         $this->svc = new SelfAssessmentResponsesService();
     }
 
+    /** participantSessionId is a UUID and questionPath (or the older questionId) is filled in. */
+    private function hasValidSession($data): bool
+    {
+        if (!is_array($data) || !$this->isUuid($data['participantSessionId'] ?? null)) {
+            return false;
+        }
+
+        $path = $data['questionPath'] ?? $data['questionId'] ?? null;
+
+        return (is_string($path) || is_int($path) || is_float($path)) && trim((string) $path) !== '';
+    }
+
+    /** mostChoiceId and leastChoiceId are UUIDs and differ. */
+    private function hasValidChoices($data): bool
+    {
+        return is_array($data)
+            && $this->isUuid($data['mostChoiceId'] ?? null)
+            && $this->isUuid($data['leastChoiceId'] ?? null)
+            && strcasecmp($data['mostChoiceId'], $data['leastChoiceId']) !== 0;
+    }
+
+    private function isUuid($value): bool
+    {
+        return is_string($value)
+            && preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iD', $value) === 1;
+    }
+
+    private function invalidInput()
+    {
+        return Response::json([
+            'message' => 'Your response could not be saved. Please refresh the page and try again.',
+        ], 422);
+    }
+
     // GET /v1/participants
     public function index($request)
     {
@@ -54,6 +88,11 @@ class SelfAssessmentResponseController
     {
         $data = $request->all();
 
+        // Public route: stop empty or malformed bodies here instead of sending blanks to the engine.
+        if (!$this->hasValidSession($data) || !$this->hasValidChoices($data)) {
+            return $this->invalidInput();
+        }
+
         // Idempotent upsert keyed by (participantSessionId, questionPath): one round-trip
         // creates or updates the response, so no duplicate-check snapshot is needed.
         try {
@@ -80,6 +119,11 @@ class SelfAssessmentResponseController
     public function update($request, $id)
     {
         $data = $request->all();
+
+        if (!$this->hasValidChoices($data)) {
+            return $this->invalidInput();
+        }
+
         try {
             $updated = $this->svc->updateById($id, $data);
 

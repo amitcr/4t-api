@@ -74,6 +74,17 @@ class GraphQLFailureLog
         } elseif (!empty($_SERVER['REQUEST_URI'])) {
             // Path only: the query string can carry tokens.
             $context['HTTP'] = ($_SERVER['REQUEST_METHOD'] ?? 'GET') . ' ' . strtok((string) $_SERVER['REQUEST_URI'], '?');
+
+            // Who sent it. Behind Cloudflare, REMOTE_ADDR can be the proxy's address.
+            $client = [
+                'IP'         => $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '',
+                'User-Agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+            ];
+            foreach ($client as $label => $value) {
+                // Caller-supplied: one line, limited length.
+                $value = substr((string) preg_replace('/[^\x20-\x7E]+/', ' ', (string) $value), 0, 300);
+                $context[$label] = trim($value) !== '' ? trim($value) : '(none)';
+            }
         }
         return $context;
     }
