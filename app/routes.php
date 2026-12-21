@@ -11,6 +11,9 @@ use App\Controllers\AssessmentController;
 use App\Controllers\JobController;
 use App\Controllers\ParticipantController;
 use App\Controllers\ParticipantSessionController;
+use App\Controllers\PayPalWebhookController;
+use App\Controllers\StripeWebhookController;
+use App\Controllers\ReportDownloadController;
 
 use App\Controllers\ScoringEngine\ParticipantController as ScoringParticipantController;
 use App\Controllers\ScoringEngine\ParticipantSessionController as ScoringParticipantSessionController;
@@ -34,6 +37,15 @@ $router->group(['prefix' => '/v1', 'middleware' => [CorsMiddleware::class]], fun
     $r->get('/protected/secret', [ProtectedController::class, 'secret'], [JwtMiddleware::class]);
 
     
+    // PayPal webhook: no login, the signature is checked.
+    $r->post('/webhooks/paypal', [PayPalWebhookController::class, 'handle'], [RateLimitMiddleware::class]);
+
+    // Stripe webhook (refunds, disputes): no login, the signature is checked.
+    $r->post('/webhooks/stripe', [StripeWebhookController::class, 'handle'], [RateLimitMiddleware::class]);
+
+    // Report links (emails, dashboards): no login, the token in the link is checked. Links never expire.
+    $r->get('/reports/download', [ReportDownloadController::class, 'download'], [RateLimitMiddleware::class]);
+
     // Auth routes
     $r->group(['prefix' => '/auth', 'controller' => [AuthController::class]], function($r) {
         $r->post('/login', 'login');

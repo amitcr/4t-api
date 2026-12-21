@@ -143,28 +143,32 @@ class AbandonedAssessmentFollowUp implements CommandInterface
                     "ContactID"    =>  $contactId
                 ];
 
-                // Pattern + top two temperaments from the session snapshot (same source as the PDF report).
-                // assessment_result_id is not stored by the GraphQL flow, so it cannot be used here.
-                $assessmentResults = null;
-                if(!empty($assessment->session_id)){
-                    $snapshot = $this->participantSessionsService->getPDFReportSnapshot($assessment->session_id);
-                    $assessmentResults = $snapshot->selfAssessmentResults->data[0] ?? null;
-                }
-                if(!empty($assessmentResults)){
+                // Results come from the participant session, the same snapshot the PDF report uses
+                // (assessment_result_id is empty on new rows).
+                $snapshot = !empty($assessment->session_id)
+                    ? $this->participantSessionsService->getPDFReportSnapshot((string) $assessment->session_id)
+                    : null;
+                $assessmentResults = $snapshot->selfAssessmentResults->data[0] ?? null;
+                if(!empty($assessmentResults) && isset($assessmentResults->id)){
+                    $ranked = (array) ($assessmentResults->preferenceRankedTemperaments ?? []);
                     if(!empty($assessmentResults->preferencePatternTitle)){
                         $contactData["Data"][] = ["Name"  =>  "pattern", "Value"  => strtoupper($assessmentResults->preferencePatternTitle)];
                     }
-
-                    // The engine ranks temperaments as D/I/S/C; Mailjet gets the names (Choleric, Sanguine, ...).
-                    $rankedTemperaments = (array) ($assessmentResults->preferenceRankedTemperaments ?? []);
-                    $primary   = mytemp_temperament_parts($rankedTemperaments[0] ?? '')['name'];
-                    $secondary = mytemp_temperament_parts($rankedTemperaments[1] ?? '')['name'];
+                    // Ranked temperaments are DISC letters (D/I/S/C); Mailjet gets the name (e.g. "Sanguine").
+                    $primary   = mytemp_temperament_parts($ranked[0] ?? '')['name'];
+                    $secondary = mytemp_temperament_parts($ranked[1] ?? '')['name'];
                     if($primary !== ''){
                         $contactData["Data"][] = ["Name"  =>  "primary", "Value"  => $primary];
                     }
                     if($secondary !== ''){
                         $contactData["Data"][] = ["Name"  =>  "secondary", "Value"  => $secondary];
                     }
+                }else{
+                    Logger::warning('Follow-up: no self-assessment result for pattern/primary/secondary', [
+                        'assessment_id' => $assessment->assessment_id,
+                        'session_id'    => $assessment->session_id,
+                        'error'         => $this->participantSessionsService->getLastError(),
+                    ]);
                 }
 
                 $post = PostModel::find(get_settings_option('mytemp_settings.mytemp_mini_report'));

@@ -40,6 +40,8 @@ class AssessmentModel extends BaseModel
         'questionsCompleted',
         'details',
         'pdf_script',
+        'pdf_filename',
+        'manager_pdf_filename',
     ];
 
     protected $casts = [

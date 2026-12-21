@@ -121,7 +121,7 @@
                                                     Thank you for your purchase of the MyTemperament<sup>TM</sup>
                                                     Assessment. Your receipt is below.
                                                 </p>
-                                                <?php if(!isset($holdReport) || $holdReport == false){ ?>
+                                                <?php if((!isset($holdReport) || $holdReport == false) && !empty($personalLink)){ ?>
                                                     <p style="font-family: Helvetica, sans-serif; font-size: 16px; font-weight: normal; margin: 0; margin-bottom: 16px;">To download your report, click on the button below.</p>
                                                 <?php } ?>
                                             </td>
@@ -129,7 +129,7 @@
                                     </tbody>
                                 </table>
 
-                                <?php if(!isset($holdReport) || $holdReport == false){ ?>
+                                <?php if((!isset($holdReport) || $holdReport == false) && !empty($personalLink)){ ?>
                                     <table role="presentation" border="0" cellpadding="0" cellspacing="0" class="btn btn-primary" style="border-collapse: separate; mso-table-lspace: 0pt; mso-table-rspace: 0pt; box-sizing: border-box; width: 100%; min-width: 100%;" width="100%">
                                         <tbody>
                                             <tr>
@@ -138,7 +138,7 @@
                                                         <tbody>
                                                             <tr>
                                                                 <td style="font-family: Helvetica, sans-serif; font-size: 16px; vertical-align: top; border-radius: 4px; text-align: left; background-color: #d15d72; color:#fff;" valign="top" align="center" bgcolor="#d15d72">
-                                                                    <a href="<?=get_settings_option('home').'/assessments/pdf/'.$personalReportName?>" target="_blank" style="border: solid 2px #0867ec; border-radius: 4px; box-sizing: border-box; cursor: pointer; display: inline-block; font-size: 16px; font-weight: bold; margin: 0; padding: 12px 24px; text-decoration: none; text-transform: capitalize; background-color: #0867ec; border-color: #0867ec; color: #ffffff;">Download Your Report</a>
+                                                                    <a href="<?=htmlspecialchars((string) $personalLink, ENT_QUOTES, 'UTF-8')?>" target="_blank" style="border: solid 2px #0867ec; border-radius: 4px; box-sizing: border-box; cursor: pointer; display: inline-block; font-size: 16px; font-weight: bold; margin: 0; padding: 12px 24px; text-decoration: none; text-transform: capitalize; background-color: #0867ec; border-color: #0867ec; color: #ffffff;">Download Your Report</a>
                                                                 </td>
                                                             </tr>
                                                         </tbody>

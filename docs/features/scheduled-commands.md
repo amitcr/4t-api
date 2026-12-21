@@ -38,7 +38,10 @@ From `Kernel::schedule()` (all times UTC):
 | `assessments:delete-duplicates` | daily 06:00 | `DeleteDuplicateAssessments` |
 | `assessments:sync-stats` | daily 06:05 | `ExportAssessmentStats` |
 | `coupons:resync-usage-count` | daily 06:10 | `ResyncCouponUsageCount` |
+| `credits:reconcile` | daily 06:15 | `ReconcileCredits` |
+| `commissions:release` | every 15 min | `ReleaseCommissions` |
 | `emails:mini-usage-reminder` | daily 16:05 | `MiniUsageReminder` |
+| `reports:prune-links` | daily 06:25 | `PruneReportLinks` |
 
 `queue:work` (`QueueWorkerCommand`) is registered too but is **not scheduled** — it runs as a separate persistent process ([background-jobs-and-queue.md](background-jobs-and-queue.md)).
 
@@ -53,9 +56,11 @@ From `Kernel::schedule()` (all times UTC):
 - **`coupons:expire-status`** (`ValidateCoupons`) — expires coupons past `end_date`; **reverses unused credits**; settles the credit-charged limit down to the used count; expires settled upgrade children. See [coupons-and-credits.md](coupons-and-credits.md).
 - **`coupons:coupon-auto-recharge`** — tops up prepaid `usage_limit` for auto-recharge codes (never `mini_usage_limit`).
 - **`coupons:resync-usage-count`** — recomputes the cached `usage_count` from tracking rows (daily + post-deploy backfill).
+- **`credits:reconcile`** — reports (logs) any account bucket whose balance column differs from its newest credit-ledger entry. Report only; it changes nothing.
 - **`emails:coupon-expire-reminder`** — 3-day coupon-expiry reminder.
 - **`emails:auto-recharge-reminder`** — the 70% upcoming auto-recharge reminder.
 - **`emails:mini-usage-reminder`** — mini-report "running low" email.
+- **`reports:prune-links`** — deletes `mytemp_assessment_links` rows whose assessment no longer exists. Report links never expire, so nothing else is removed.
 
 Full signatures: [reference/commands.md](../reference/commands.md).
 
@@ -75,3 +80,15 @@ Full signatures: [reference/commands.md](../reference/commands.md).
 - [coupons-and-credits.md](coupons-and-credits.md) — the credit crons in depth
 - [emails.md](emails.md) — the reminder emails · [background-jobs-and-queue.md](background-jobs-and-queue.md)
 - [reference/commands.md](../reference/commands.md)
+
+## `payouts:sync-paypal`
+
+Every 15 minutes. The backup for the PayPal webhook (`POST /api/v1/webhooks/paypal`, `PayPalWebhookController`): reads the batch of every withdrawal in `processing` with a batch ID, and applies the result through `PayoutResultService`. It never sends money.
+
+## `commissions:release`
+
+Every 15 minutes. Adds held affiliate commissions to earnings once `commission_release_at` has passed (`CommissionService::releaseDue()`): ledger `transfer` with key `commission_<relationship id>`, row `pending → success` in the same transaction. Rows whose payment was refunded were already cancelled and are skipped. `credits:reconcile` warns when held commissions are more than a day overdue.
+
+## Refunds (not scheduled)
+
+`RefundService` records a refunded assessment payment (payment `refund_*` columns + a `refund` transaction; status stays `captured`) and calls `CommissionService::onRefund()`: cancel while on hold, reverse after release (may leave a negative balance). Reached from `POST /api/v1/webhooks/stripe` (`charge.refunded`, `charge.dispute.funds_withdrawn`; signing secret from Plugin 1 Settings > Payments `stripe_webhook_secret`, fallback `STRIPE_WEBHOOK_SECRET` in `.env`), `PAYMENT.CAPTURE.REFUNDED/REVERSED` on the PayPal webhook, and `ProcessRefundJob` (queued by WordPress for the PayPal Standard IPN and the admin "Mark as refunded" button). Partial refunds are logged and ignored (refunds are always full). Past refunds: `php artisan commissions:backfill-refunds file=/path.csv` (dry run) then add `apply=1`.

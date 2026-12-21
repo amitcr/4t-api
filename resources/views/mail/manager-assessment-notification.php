@@ -120,24 +120,24 @@
                                                 <p style="font-family: Helvetica, sans-serif; font-size: 16px; font-weight: normal; margin: 0; margin-bottom: 16px;">
                                                     A new report is available for <strong><?=ucfirst($participantName)?></strong>. A download link is provided below for easy access.
                                                 </p>
-                                                <?php if(file_exists($personalFilePath)){ ?>
+                                                <?php if(!empty($personalLink)){ ?>
                                                 <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:12px;">
                                                     <tbody>
                                                         <tr>
                                                             <td style="border-radius: 4px; background-color: #007bff;">
-                                                                <a href="<?=get_settings_option('home').'/assessments/pdf/'.$personalReportName?>" download="download" target="_blank" style="display:inline-block;font-family:Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;text-transform:uppercase;padding:12px 24px;border-radius:4px;background-color:#007bff;">Download Personal Report</a>
+                                                                <a href="<?=htmlspecialchars((string) $personalLink, ENT_QUOTES, 'UTF-8')?>" target="_blank" style="display:inline-block;font-family:Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;text-transform:uppercase;padding:12px 24px;border-radius:4px;background-color:#007bff;">Download Personal Report</a>
                                                             </td>
                                                         </tr>
                                                     </tbody>
                                                 </table>
                                                 <?php } ?>
 
-                                                <?php if(file_exists($managerFilePath)){ ?>
+                                                <?php if(!empty($managerLink)){ ?>
                                                 <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:12px;">
                                                     <tbody>
                                                         <tr>
                                                             <td style="border-radius: 4px; background-color: #00b0f0;">
-                                                                <a href="<?=get_settings_option('home').'/assessments/pdf/'.$managerReportName?>" download="download" target="_blank" style="display:inline-block;font-family:Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;text-transform:uppercase;padding:12px 24px;border-radius:4px;background-color:#00b0f0;">Download Manager Report</a>
+                                                                <a href="<?=htmlspecialchars((string) $managerLink, ENT_QUOTES, 'UTF-8')?>" target="_blank" style="display:inline-block;font-family:Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;text-transform:uppercase;padding:12px 24px;border-radius:4px;background-color:#00b0f0;">Download Manager Report</a>
                                                             </td>
                                                         </tr>
                                                     </tbody>
