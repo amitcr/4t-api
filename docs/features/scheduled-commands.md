@@ -42,6 +42,7 @@ From `Kernel::schedule()` (all times UTC):
 | `commissions:release` | every 15 min | `ReleaseCommissions` |
 | `emails:mini-usage-reminder` | daily 16:05 | `MiniUsageReminder` |
 | `reports:prune-links` | daily 06:25 | `PruneReportLinks` |
+| `logs:prune` | daily 06:30 | `PruneLogs` |
 
 `queue:work` (`QueueWorkerCommand`) is registered too but is **not scheduled** — it runs as a separate persistent process ([background-jobs-and-queue.md](background-jobs-and-queue.md)).
 
@@ -61,6 +62,7 @@ From `Kernel::schedule()` (all times UTC):
 - **`emails:auto-recharge-reminder`** — the 70% upcoming auto-recharge reminder.
 - **`emails:mini-usage-reminder`** — mini-report "running low" email.
 - **`reports:prune-links`** — deletes `mytemp_assessment_links` rows whose assessment no longer exists. Report links never expire, so nothing else is removed.
+- **`logs:prune`** — deletes log files that have not changed for `LOG_RETENTION_DAYS` (default 30): assessment logs (`{WP root}/logs/{id}_assessment_log.log`), GraphQL failure logs (`{WP root}/logs/graphql/graphql-failures-*.log`, or `GRAPHQL_FAILURE_LOG_DIR`), API logs (`api/logs/info|warning|error-YYYY-MM-DD.log`) and daily cron output (`api/logs/cron-YYYY-MM-DD.log`). Age is the last change, so an active assessment's log is kept. Only these name patterns are touched. `dry-run=1` lists the files and deletes nothing.
 
 Full signatures: [reference/commands.md](../reference/commands.md).
 

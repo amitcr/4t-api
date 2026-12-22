@@ -22,6 +22,7 @@ Every `artisan` command, from `app/Console/Kernel.php` (`commands()` registers t
 | `commissions:backfill-refunds` | `BackfillRefunds` | manual, one-time | Record past refunds from a CSV of charge IDs; dry run unless `apply=1` |
 | `emails:mini-usage-reminder` | `MiniUsageReminder` | daily 16:05 | Mini-report usage running low |
 | `reports:prune-links` | `PruneReportLinks` | daily 06:25 | Delete report links whose assessment no longer exists (links never expire) |
+| `logs:prune` | `PruneLogs` | daily 06:30 | Delete assessment, GraphQL, API and cron log files unchanged for `LOG_RETENTION_DAYS` (default 30); `dry-run=1` only lists them |
 | `reports:backfill-filenames` | `BackfillReportFilenames` | manual, one-time | Rename existing report PDFs to `{id}-{Pattern}-{Name}-{date}.pdf` and store the names; dry run unless `apply=1` (`limit=`, `id=`), CSV log in `logs/` |
 
 Details: [../features/scheduled-commands.md](../features/scheduled-commands.md), [../features/coupons-and-credits.md](../features/coupons-and-credits.md), [../features/emails.md](../features/emails.md).
