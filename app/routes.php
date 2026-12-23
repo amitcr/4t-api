@@ -16,7 +16,6 @@ use App\Controllers\StripeWebhookController;
 use App\Controllers\ReportDownloadController;
 
 use App\Controllers\ScoringEngine\ParticipantController as ScoringParticipantController;
-use App\Controllers\ScoringEngine\ParticipantSessionController as ScoringParticipantSessionController;
 use App\Controllers\ScoringEngine\SelfAssessmentResponseController;
 use App\Controllers\ScoringEngine\NeedsAssessmentCompleteController;
 
@@ -105,14 +104,6 @@ $router->group(['prefix' => '/v1', 'middleware' => [CorsMiddleware::class]], fun
         $r->put('/participants/{id}', [ScoringParticipantController::class, 'update']);
         $r->patch('/participants/{id}', [ScoringParticipantController::class, 'patch']);
         $r->delete('/participants/{id}', [ScoringParticipantController::class, 'destroy']);
-
-        // Participant Sessions routes
-        $r->get('/participant-sessions', [ScoringParticipantSessionController::class, 'indexSessions']);
-        $r->get('/participant-sessions/{id}', [ScoringParticipantSessionController::class, 'showSession']);
-        $r->post('/participant-sessions', [ScoringParticipantSessionController::class, 'storeSession']);
-        $r->put('/participant-sessions/{id}', [ScoringParticipantSessionController::class, 'updateSession']);
-        $r->patch('/participant-sessions/{id}', [ScoringParticipantSessionController::class, 'patchSession']);
-        $r->delete('/participant-sessions/{id}', [ScoringParticipantSessionController::class, 'destroySession']);
 
         // Needs Assessment Complete (save choices + complete session + generate charts)
         $r->post('/needs-assessment-complete', [NeedsAssessmentCompleteController::class, 'complete']);

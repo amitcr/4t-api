@@ -26,7 +26,7 @@ The plugin's PHP GraphQL client handles the session/participant lifecycle direct
 
 ## The GraphQL transport
 
-`Services/Http/BaseGraphQLService.php` — the single connection manager (the active path; the REST `BaseHttpService.php` is legacy):
+`Services/Http/BaseGraphQLService.php` — the single connection manager (the only path; there is no REST client):
 - **Endpoint** from the WP `mytemp_settings` option (`graphql_endpoint_production` / `_staging`, selected by `staging_mode`) — read via `OptionsModel` (never written here).
 - **Credentials** (`x-app-id`, `x-api-key`) from `.env` via `config/graphql.php`.
 - **30s cURL timeout.** Returns the decoded `data` object or `null`; `getLastError()` gives a human-readable message.
@@ -35,7 +35,7 @@ The plugin's PHP GraphQL client handles the session/participant lifecycle direct
 
 ## The resource services
 
-`Services/Api/*Service.php` — one service per Scoring Engine resource: self/needs assessment surveys, sections, questions, choices, responses, results, overrides, ratings, graders, patterns, participants, sessions, editions, and validation surveys/sections. Each wraps `BaseGraphQLService` with the resource's queries/mutations.
+`Services/Api/*Service.php` — three services remain: `ParticipantsService` (`POST /auth/temporary-registration` + the participants proxy), `ParticipantSessionsService` (`create()` for `POST /assessments`, `completeNeedsAssessmentWithChoices()`, `getPDFReportSnapshot()` for reports and the abandoned follow-up) and `SelfAssessmentResponsesService` (the responses proxy). Each extends `Services/Http/BaseHttpService.php`, which holds the `BaseGraphQLService` client, and wraps the resource's queries/mutations. The REST-only services (graders, patterns, ratings, questions, sections, result overrides, validation surveys/sections), their unrouted controllers and `config/scoring.php` (`SCORING_*`) were removed, and so were the GraphQL services and controllers nothing routed to (editions, self/needs surveys, choices and results, needs responses) and the broken participant-sessions proxy.
 
 ---
 
@@ -43,7 +43,6 @@ The plugin's PHP GraphQL client handles the session/participant lifecycle direct
 
 `app/Controllers/ScoringEngine/` — the HTTP controllers behind the `/api/v1/scoring-engine/*` routes ([reference/routes.md](../reference/routes.md)):
 - `ParticipantController` — participants CRUD.
-- `ParticipantSessionController` — participant sessions CRUD.
 - `SelfAssessmentResponseController` — self-response CRUD (the funnel's per-question save).
 - `NeedsAssessmentCompleteController` — the combined needs-complete endpoint.
 

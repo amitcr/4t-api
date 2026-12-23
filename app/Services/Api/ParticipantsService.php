@@ -21,8 +21,6 @@ use App\Services\Http\BaseHttpService;
  */
 class ParticipantsService extends BaseHttpService
 {
-    protected string $endpoint = 'participants';
-
     public function list(array $query = [])
     {
         $gql = 'query ListParticipants($filter: ParticipantFilterInput, $sort: ParticipantSortInput, $paginate: PaginateInput) {

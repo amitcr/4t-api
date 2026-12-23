@@ -68,7 +68,6 @@ Relationships are hand-written on the models (e.g. `AssessmentModel::with('user'
 | `app.php` | `APP_ENV`, `APP_EMAIL`, … | App/env, email redirection flag |
 | `database.php` | `DB_*`, `DB_PREFIX` | Eloquent connection + prefix |
 | `mailer.php` | mail driver / SES / SMTP | `Core/Mail` transport |
-| `scoring.php` | scoring retry/timeout | REST scoring config (legacy) |
 | `graphql.php` | `GRAPHQL_*` app-id/api-key | GraphQL credentials (endpoint comes from `mytemp_settings`) |
 
 Most read from env via `getenv()`; `.env` is gitignored and provisioned per environment.

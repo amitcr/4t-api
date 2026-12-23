@@ -6,7 +6,6 @@ use App\Models\CouponModel;
 use App\Models\UserMetaModel;
 use App\Models\CouponTrackingModel;
 use App\Models\AssessmentRelationshipModel;
-use App\Services\Api\SelfAssessmentPatternsService;
 use App\Services\Api\ParticipantSessionsService;
 use App\Core\Mail\Mail;
 use App\Core\Logger;
@@ -20,11 +19,9 @@ use Spipu\Html2Pdf\Html2Pdf;
 
 class AssessmentReportService
 {
-    protected $selfAssessmentPatternsService;
     protected $participantSessionsService;
 
     public function __construct(){
-        $this->selfAssessmentPatternsService  = new SelfAssessmentPatternsService();
         $this->participantSessionsService     = new ParticipantSessionsService();
     }
 

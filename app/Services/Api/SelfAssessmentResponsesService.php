@@ -21,8 +21,6 @@ use App\Services\Http\BaseHttpService;
  */
 class SelfAssessmentResponsesService extends BaseHttpService
 {
-    protected string $endpoint = 'self-assessment-responses';
-
     // TODO: GraphQL equivalent — listSelfAssessmentResponses
     public function list(array $query = [])
     {

@@ -68,7 +68,6 @@ The browser-facing proxy to the Scoring Engine ([../features/scoring-engine-prox
 | Method · Path | Controller |
 |---|---|
 | `GET/POST/PUT/PATCH/DELETE /scoring-engine/participants[/{id}]` | `ScoringEngine\ParticipantController` |
-| `GET/POST/PUT/PATCH/DELETE /scoring-engine/participant-sessions[/{id}]` | `ScoringEngine\ParticipantSessionController` (`indexSessions`/`showSession`/…) |
 | `POST /scoring-engine/needs-assessment-complete` | `NeedsAssessmentCompleteController::complete` |
 | `GET/POST/PUT/PATCH/DELETE /scoring-engine/self-assessment-responses[/{id}]` | `SelfAssessmentResponseController` |
 

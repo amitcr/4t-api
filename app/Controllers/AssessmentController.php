@@ -12,7 +12,6 @@ use App\Core\Response;
 use App\Services\JwtService;
 use App\Services\PasswordHashService as PasswordHash;
 use App\Services\Api\ParticipantSessionsService;
-use App\Services\Api\NeedsAssessmentResponsesService;
 
 use Carbon\Carbon;
 
@@ -22,13 +21,10 @@ class AssessmentController
 
     protected $participantSessionService;
 
-    protected $needsAssessmentResponsesService;
-
     public function __construct()
     {
         $this->jwt = new JwtService();
         $this->participantSessionService = new ParticipantSessionsService();
-        $this->needsAssessmentResponsesService = new NeedsAssessmentResponsesService();
     }
 
     // Example: GET /api/assessments
@@ -153,20 +149,6 @@ class AssessmentController
         if (empty($assessment))
             return Response::json(['Invalid Request'], 404);
 
-        if(isset($data->action) && $data->action == "save_needs_assessment_choices"){
-            if($assessment->assessment_status == "completed"){
-                return Response::json(['assessment' => $assessment], 200);        
-            }else{
-                $response = $this->needsAssessmentResponsesService->create([
-                    'participantSessionId'  =>  $assessment->session_id,
-                    'choiceIds' =>  $data->choiceIds
-                ]);
-
-                if($response->id){
-                    $sessionResponse = $this->participantSessionService->updateById($assessment->session_id, ['action' => 'COMPLETE_NEEDS_ASSESSMENT']);
-                }
-            }
-        }
         $assessment->update($data);
         return $assessment;
     }

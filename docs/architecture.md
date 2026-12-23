@@ -35,7 +35,7 @@ api/
 │   ├── index.php           # HTTP entry: bootstrap → DB::init → Mail::init → routes → dispatch
 │   ├── app.php             # shared CLI bootstrap (used by artisan)
 │   └── .htaccess           # Apache rewrite → index.php
-├── config/                 # app.php, database.php, mailer.php, scoring.php, graphql.php
+├── config/                 # app.php, database.php, mailer.php, graphql.php
 ├── app/
 │   ├── Core/               # THE FRAMEWORK: Router, Request, Response, DB, Queue, Config, Logger,
 │   │                       #   CronKernel, Schedule, ScheduleTask, CronExpression, Controller,
@@ -106,7 +106,7 @@ Full detail: [reference/data-layer.md](reference/data-layer.md).
 ## Services (`app/Services/`)
 
 Business logic and outbound clients:
-- **Scoring Engine** — `Services/Http/BaseGraphQLService.php` (the active path) + `Services/Api/*Service.php` (one per resource). The REST `BaseHttpService.php` is legacy. See [features/scoring-engine-proxy.md](features/scoring-engine-proxy.md).
+- **Scoring Engine** — `Services/Http/BaseGraphQLService.php` (the active path) + `Services/Api/*Service.php` (one per resource). `Services/Http/BaseHttpService.php` is their shared base and only holds the GraphQL client (the REST client was removed). See [features/scoring-engine-proxy.md](features/scoring-engine-proxy.md).
 - **Reports** — `AssessmentReportService`, `ChartService`. See [features/report-generation.md](features/report-generation.md).
 - **Email** — `MailjetService` + `Services/Mailjet/*`, plus SMTP/SES via `Core/Mail`.
 - **Auth/crypto** — `JwtService`, `PasswordHashService` (WP phpass-compatible), `Services/Crypto/WpCryptoService` (matches the plugin crypto).

@@ -37,7 +37,7 @@ The queue table is **`{prefix}jobs`** — it carries the WP prefix but **no `myt
 
 ## Prefer GraphQL for Scoring Engine work
 
-`Services/Http/BaseGraphQLService.php` is the **live path**; the REST `BaseHttpService.php` is **legacy**. New Scoring Engine work uses GraphQL. See [features/scoring-engine-proxy.md](features/scoring-engine-proxy.md).
+`Services/Http/BaseGraphQLService.php` is the **only path** to the Scoring Engine; `BaseHttpService.php` is the services' base and holds just the GraphQL client. There is no REST client: don't add one. See [features/scoring-engine-proxy.md](features/scoring-engine-proxy.md).
 
 ---
 

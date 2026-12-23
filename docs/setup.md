@@ -53,7 +53,7 @@ Loaded via `phpdotenv` (with a simple fallback loader in `bootstrap.php`). Holds
 - **Scoring / GraphQL keys** (`GRAPHQL_PROD_APP_ID/_API_KEY`, `GRAPHQL_STAGING_APP_ID/_API_KEY`).
 - Google `credentials.json` for the stats export.
 
-Config files (`config/app.php`, `database.php`, `mailer.php`, `scoring.php`, `graphql.php`) read mostly from env via `getenv()`. **The scoring/GraphQL *endpoints* and `staging_mode` come from the WP `mytemp_settings` option, not `.env`** — this app reads them.
+Config files (`config/app.php`, `database.php`, `mailer.php`, `graphql.php`) read mostly from env via `getenv()`. **The scoring/GraphQL *endpoints* and `staging_mode` come from the WP `mytemp_settings` option, not `.env`** — this app reads them.
 
 ---
 
